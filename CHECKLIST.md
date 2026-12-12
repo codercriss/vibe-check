@@ -12,4 +12,12 @@
 - [ ] HTTPS and security headers are set
 - [ ] Packages checked and audited
 - [ ] Backup restore tested
+- [ ] CORS allows only my domains
+- [ ] Reset links expire and work once
+- [ ] Error and success messages are clear, with no database text
+- [ ] Common queries are indexed
+- [ ] A test error reaches me as an alert
+- [ ] Works on a slow or offline connection
+- [ ] Double-tapping Pay charges once
+- [ ] Dates are right in another timezone
 - [ ] I can explain what the code does

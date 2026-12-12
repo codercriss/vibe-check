@@ -5,46 +5,134 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Vibe Check playground</title>
 <style>
-:root{color-scheme:light dark}
-body{font:16px/1.5 system-ui,sans-serif;max-width:640px;margin:auto;padding:16px}
-input{width:100%;box-sizing:border-box;font:inherit;padding:10px}
-button{font:inherit;padding:6px 10px;margin:6px 4px 0 0}
-h2{font-size:1rem;margin:20px 0 6px}
-iframe,#safe{width:100%;box-sizing:border-box;border:2px solid;border-radius:8px;background:#fff;color:#000}
-iframe{height:80px;border-color:#d33}
-#safe{border-color:#283;padding:8px;min-height:48px;overflow-wrap:anywhere}
+:root{color-scheme:light dark;--line:#8886;--bad:#d9363e;--good:#16833a}
+body{font:16px/1.5 system-ui,sans-serif;max-width:680px;margin:auto;padding:16px}
+h1{margin:0}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0}
+button,input,select{font:inherit;padding:9px 12px;border:1px solid var(--line);border-radius:8px}
+button{cursor:pointer}button:disabled{opacity:.5}
+nav button[aria-pressed=true]{background:#5b4bd6;color:#fff}
+main{border:2px solid var(--bad);border-radius:12px;padding:14px}
+main.fixed{border-color:var(--good)}
+#ui{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+#ui input{flex:1 1 100%}
+iframe{width:100%;height:64px;border:1px solid var(--line);border-radius:8px;background:#fff}
+#out{width:100%;min-height:1.5em;overflow-wrap:anywhere;white-space:pre-wrap;font-weight:600}
+code{display:block;white-space:pre-wrap;border-top:1px solid var(--line);padding-top:10px}
 </style>
 </head>
 <body>
-<h1>What if I type this as my name?</h1>
-<input id="name" value="Chris" maxlength="200" aria-label="Your name">
-<div id="tries"></div>
-<h2>❌ innerHTML</h2><iframe id="html" sandbox="allow-scripts" title="innerHTML demo"></iframe>
-<h2>❌ Pasted inside a script tag</h2><iframe id="script" sandbox="allow-scripts" title="script tag demo"></iframe>
-<h2>✅ textContent</h2><div id="safe"></div>
+<h1>Vibe Check playground</h1>
+<p>Break it, then tick <b>Apply the fix</b>. Everything here is simulated in your browser.</p>
+<nav id="tabs"></nav>
+<main id="main">
+<h2 id="title"></h2><p id="task"></p>
+<label><input type="checkbox" id="fix"> Apply the fix</label>
+<div id="ui"></div><code id="why"></code>
+</main>
 <script>
 const $ = id => document.getElementById(id);
-const csp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; img-src data:">`;
-const end = "</scr" + "ipt>";
-function render() {
-  const name = $("name").value;
-  const json = JSON.stringify(name).replace(/</g, "\\u003c");
-  $("html").srcdoc = `${csp}<div id="o"></div><script>o.innerHTML = "Hi " + ${json}${end}`;
-  // Deliberately unsafe: the name is pasted into the script. Contained by the sandbox.
-  $("script").srcdoc = `${csp}<body><script>const n = "${name}"; document.body.append("Hi " + n)${end}`;
-  $("safe").textContent = "Hi " + name;
+let current = 0, timers = [], out;
+const later = (fn, ms) => timers.push(setTimeout(fn, ms));
+function add(tag, props = {}) { const e = Object.assign(document.createElement(tag), props); $("ui").append(e); return e; }
+const btn = (text, onclick) => add("button", { textContent: text, onclick });
+const say = text => out.textContent = text;
+const choose = list => { const s = add("select"); list.forEach(v => s.add(new Option(v))); return s; };
+
+const labs = [
+["XSS", "Try each name.", "Show input with textContent, never innerHTML or pasted into a script.", fixed => {
+  const input = add("input", { value: "Chris", maxLength: 200, ariaLabel: "Your name" });
+  const tries = [["Image trick", `<img src=x onerror="document.body.append(' 💥 your code ran')">`],
+    ["Quote break", `"; document.body.append("💥 your code ran "); "`], ["O'Brien", "O'Brien"]];
+  let a, b;
+  const render = () => {
+    const name = input.value;
+    if (fixed) return say("Hi " + name);
+    const csp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; img-src data:">`;
+    const end = "</scr" + "ipt>", json = JSON.stringify(name).replace(/</g, "\\u003c");
+    a.srcdoc = `${csp}<div id="o"></div><script>o.innerHTML = "Hi " + ${json}${end}`;
+    // Deliberately unsafe, contained by the sandbox
+    b.srcdoc = `${csp}<body><script>document.body.append("Hi " + "${name}")${end}`;
+  };
+  tries.forEach(([label, value]) => btn(label, () => { input.value = value; render(); }));
+  if (!fixed) [a, b] = ["innerHTML", "Inside a script tag"].map(title => {
+    const f = add("iframe", { title }); f.setAttribute("sandbox", "allow-scripts"); return f;
+  });
+  input.oninput = render;
+  later(render, 0);
+}],
+["Other people's data", "You are user A. Your order is 101. Try 102.", "Server checks: order.userId === session.userId", fixed => {
+  const id = add("input", { type: "number", value: 101, ariaLabel: "Order number" });
+  btn("Open order", () => say(id.value === "101" ? "Your order: sneakers"
+    : id.value === "102" && !fixed ? "😬 Ama's order: phone, 12 Palm Road" : "Order not found"));
+}],
+["Double tap", "Tap Pay quickly, several times.", "Disable the button AND use one idempotency key per purchase on the server.", fixed => {
+  let charged = 0;
+  const pay = btn("Pay GH₵50", () => {
+    if (fixed) pay.disabled = true;
+    say("Processing…");
+    later(() => { charged++; say(`Charged ${charged} time(s): GH₵${charged * 50}`); }, 1200);
+  });
+}],
+["Bad connection", "Pick a network and save.", "Loading state + timeout + clear message + keep the user's text.", fixed => {
+  add("input", { value: "My long profile bio…", ariaLabel: "Bio" });
+  const net = choose(["Fast", "Very slow", "Offline"]);
+  const save = btn("Save", () => {
+    if (fixed) { save.disabled = true; say("Saving…"); }
+    const done = text => { say(text); save.disabled = false; };
+    if (net.value === "Fast") later(() => done("Saved ✓"), 500);
+    else if (fixed) later(() => done(net.value === "Offline" ? "You're offline. Your text is kept. Try again." : "Taking too long. Check before retrying; your text is kept."), net.value === "Offline" ? 300 : 4000);
+    else if (net.value === "Very slow") later(() => say("Saved ✓ (after 9 silent seconds)"), 9000);
+    else say("");
+  });
+}],
+["Error messages", "Sign up with an email that already exists.", "Friendly message for the user; details go to private logs.", fixed => {
+  btn("Sign up", () => say(fixed ? "We couldn't create that account. Try signing in or resetting your password."
+    : 'PostgresError: duplicate key value violates unique constraint "users_email_key"'));
+}],
+["Timezones", "An event is at 23:30 UTC on 31 Dec. View it from another city.", "Store UTC, display with Intl.DateTimeFormat in the viewer's zone.", fixed => {
+  const zone = choose(["Africa/Accra", "America/New_York", "Asia/Tokyo"]);
+  const show = () => say(fixed ? new Intl.DateTimeFormat("en-GB", { dateStyle: "full", timeStyle: "short", timeZone: zone.value }).format(new Date("2026-12-31T23:30:00Z"))
+    : "Thursday 31 December 2026 at 23:30 (same text for everyone)");
+  zone.onchange = show;
+  later(show, 0);
+}],
+["Reset links", "Use the link twice. Then get a new one and wait an hour.", "Expire after 30 minutes and allow one use.", fixed => {
+  let used = false, old = false;
+  btn("New link", () => { used = old = false; say("Link sent"); });
+  btn("Wait 1 hour", () => { old = true; say("One hour later…"); });
+  btn("Use link", () => {
+    if (fixed && (used || old)) return say("This link has expired or was already used.");
+    used = true; say("Password changed");
+  });
+}],
+["Rate limit", "Act like a bot guessing passwords.", "Limit attempts per account and IP on the server; return 429.", fixed => {
+  let count = 0;
+  btn("Guess 100 passwords", () => {
+    count += 100;
+    say(fixed ? "429: blocked after 5 tries. Wait 15 minutes." : `${count} guesses accepted, and counting…`);
+  });
+}]];
+
+function show() {
+  timers.forEach(clearTimeout); timers = [];
+  const [name, task, why, setup] = labs[current], fixed = $("fix").checked;
+  $("title").textContent = name; $("task").textContent = task;
+  $("why").textContent = "The fix: " + why;
+  $("main").classList.toggle("fixed", fixed);
+  $("ui").replaceChildren();
+  setup(fixed);
+  out = add("div", { id: "out" }); out.setAttribute("aria-live", "polite");
+  [...$("tabs").children].forEach((t, i) => t.setAttribute("aria-pressed", i === current));
 }
-[["Bold", "<b>Chris</b>"],
- ["Image trick", `<img src=x onerror="document.body.append(' 💥 your code ran')">`],
- ["Quote break", `"; document.body.append("💥 your code ran "); "`],
- ["O'Brien", "O'Brien"]].forEach(([label, value]) => {
-  const b = document.createElement("button");
-  b.textContent = label;
-  b.onclick = () => { $("name").value = value; render(); };
-  $("tries").append(b);
+labs.forEach(([name], i) => {
+  const t = document.createElement("button");
+  t.textContent = name;
+  t.onclick = () => { current = i; $("fix").checked = false; show(); };
+  $("tabs").append(t);
 });
-$("name").oninput = render;
-render();
+$("fix").onchange = show;
+show();
 </script>
 </body>
 </html>

@@ -4,7 +4,7 @@
 
 AI writes code that *works*. That doesn't mean it's *safe*.
 
-**▶ [Try the playground](https://codercriss.github.io/vibe-check/playground.html)** and watch a name turn into running code.
+**▶ [Try the playground](https://codercriss.github.io/vibe-check/playground.html)** and break, then fix, 8 common mistakes.
 
 > Only test apps you own or have permission to test.
 
@@ -25,6 +25,8 @@ Then ask: *"Vibe check my app. Report first, don't change anything."*
 | Any form or text box | [Inputs and XSS](INPUTS.md) |
 | Accounts, profiles, private data | [Login and data](LOGIN-AND-DATA.md) |
 | An API, uploads or payments | [Server](SERVER.md) |
+| Real users on real phones | [Real-world use](RELIABILITY.md) |
+| A growing app | [Speed and alerts](OPERATIONS.md) |
 | Something going live | [Secrets and deploy](SECRETS-AND-DEPLOY.md) |
 | AI features or a code runner | [AI and sandbox risks](AI-RISKS.md) |
 
