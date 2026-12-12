@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vibe Check playground</title>
+<style>
+:root{color-scheme:light dark}
+body{font:16px/1.5 system-ui,sans-serif;max-width:640px;margin:auto;padding:16px}
+input{width:100%;box-sizing:border-box;font:inherit;padding:10px}
+button{font:inherit;padding:6px 10px;margin:6px 4px 0 0}
+h2{font-size:1rem;margin:20px 0 6px}
+iframe,#safe{width:100%;box-sizing:border-box;border:2px solid;border-radius:8px;background:#fff;color:#000}
+iframe{height:80px;border-color:#d33}
+#safe{border-color:#283;padding:8px;min-height:48px;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<h1>What if I type this as my name?</h1>
+<input id="name" value="Chris" maxlength="200" aria-label="Your name">
+<div id="tries"></div>
+<h2>❌ innerHTML</h2><iframe id="html" sandbox="allow-scripts" title="innerHTML demo"></iframe>
+<h2>❌ Pasted inside a script tag</h2><iframe id="script" sandbox="allow-scripts" title="script tag demo"></iframe>
+<h2>✅ textContent</h2><div id="safe"></div>
+<script>
+const $ = id => document.getElementById(id);
+const csp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; img-src data:">`;
+const end = "</scr" + "ipt>";
+function render() {
+  const name = $("name").value;
+  const json = JSON.stringify(name).replace(/</g, "\\u003c");
+  $("html").srcdoc = `${csp}<div id="o"></div><script>o.innerHTML = "Hi " + ${json}${end}`;
+  // Deliberately unsafe: the name is pasted into the script. Contained by the sandbox.
+  $("script").srcdoc = `${csp}<body><script>const n = "${name}"; document.body.append("Hi " + n)${end}`;
+  $("safe").textContent = "Hi " + name;
+}
+[["Bold", "<b>Chris</b>"],
+ ["Image trick", `<img src=x onerror="document.body.append(' 💥 your code ran')">`],
+ ["Quote break", `"; document.body.append("💥 your code ran "); "`],
+ ["O'Brien", "O'Brien"]].forEach(([label, value]) => {
+  const b = document.createElement("button");
+  b.textContent = label;
+  b.onclick = () => { $("name").value = value; render(); };
+  $("tries").append(b);
+});
+$("name").oninput = render;
+render();
+</script>
+</body>
+</html>
